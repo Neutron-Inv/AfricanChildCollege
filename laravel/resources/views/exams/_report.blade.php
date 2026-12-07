@@ -67,6 +67,10 @@
             @endif
         </div>
 
+        @php
+            $limits = app(\App\Services\ExamsService::class)->limitsFor($card['class'] ?? null);
+            $showCa4 = ($limits['ca4'] ?? 0) > 0;
+        @endphp
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead class="border-b border-black/10 text-xs uppercase tracking-wide text-gray-500">
@@ -75,6 +79,9 @@
                         <th class="px-2 py-2 text-right font-medium">CA1</th>
                         <th class="px-2 py-2 text-right font-medium">CA2</th>
                         <th class="px-2 py-2 text-right font-medium">CA3</th>
+                        @if ($showCa4)
+                            <th class="px-2 py-2 text-right font-medium">CA4</th>
+                        @endif
                         <th class="px-2 py-2 text-right font-medium">Exam</th>
                         <th class="px-2 py-2 text-right font-medium">{{ $cumulative ? '3rd' : 'Total' }}</th>
                         @if ($cumulative)
@@ -92,11 +99,14 @@
                         <tr>
                             <td class="py-2 pr-3 font-medium">{{ $line['subject'] }}</td>
                             @if ($s?->absent)
-                                <td colspan="4" class="px-2 py-2 text-center text-xs uppercase text-gray-500">Absent</td>
+                                <td colspan="{{ $showCa4 ? 5 : 4 }}" class="px-2 py-2 text-center text-xs uppercase text-gray-500">Absent</td>
                             @else
                                 <td class="px-2 py-2 text-right tabular-nums">{{ $fmt($s?->ca1) }}</td>
                                 <td class="px-2 py-2 text-right tabular-nums">{{ $fmt($s?->ca2) }}</td>
                                 <td class="px-2 py-2 text-right tabular-nums">{{ $fmt($s?->ca3) }}</td>
+                                @if ($showCa4)
+                                    <td class="px-2 py-2 text-right tabular-nums">{{ $fmt($s?->ca4) }}</td>
+                                @endif
                                 <td class="px-2 py-2 text-right tabular-nums">{{ $fmt($s?->exam_score) }}</td>
                             @endif
                             <td class="px-2 py-2 text-right font-semibold tabular-nums">{{ $fmt($line['total']) }}</td>
@@ -109,13 +119,13 @@
                             <td class="px-2 py-2 text-gray-600">{{ $line['grade']['remark'] ?? '' }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="{{ $cumulative ? 11 : 8 }}" class="py-3 text-sm text-gray-500">No subjects for this class.</td></tr>
+                        <tr><td colspan="{{ ($cumulative ? 11 : 8) + ($showCa4 ? 1 : 0) }}" class="py-3 text-sm text-gray-500">No subjects for this class.</td></tr>
                     @endforelse
                 </tbody>
                 @if ($card['count'])
                     <tfoot class="border-t border-black/10 font-semibold">
                         <tr>
-                            <td class="py-2 pr-3" colspan="5">{{ $cumulative ? 'Session total' : 'Total' }} ({{ $card['count'] }} {{ \Illuminate\Support\Str::plural('subject', $card['count']) }})</td>
+                            <td class="py-2 pr-3" colspan="{{ $showCa4 ? 6 : 5 }}">{{ $cumulative ? 'Session total' : 'Total' }} ({{ $card['count'] }} {{ \Illuminate\Support\Str::plural('subject', $card['count']) }})</td>
                             @if ($cumulative)
                                 <td class="px-2 py-2 text-right tabular-nums">{{ $fmt($card['termSum'] ?? null) }}</td>
                                 <td colspan="2"></td>

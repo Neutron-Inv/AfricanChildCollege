@@ -254,6 +254,10 @@
         </table>
     </div>
 
+    @php
+        $limits = app(\App\Services\ExamsService::class)->limitsFor($card['class'] ?? null);
+        $showCa4 = ($limits['ca4'] ?? 0) > 0;
+    @endphp
     <table class="sheet">
         <thead>
             <tr>
@@ -261,6 +265,9 @@
                 <th>CA1</th>
                 <th>CA2</th>
                 <th>CA3</th>
+                @if ($showCa4)
+                    <th>CA4</th>
+                @endif
                 <th>Exam</th>
                 <th>{{ $cumulative ? '3rd' : 'Total' }}</th>
                 @if ($cumulative)
@@ -278,11 +285,14 @@
                 <tr>
                     <td class="subject">{{ $line['subject'] }}</td>
                     @if ($s?->absent)
-                        <td colspan="4">Absent</td>
+                        <td colspan="{{ $showCa4 ? 5 : 4 }}">Absent</td>
                     @else
                         <td class="num">{{ $fmt($s?->ca1) }}</td>
                         <td class="num">{{ $fmt($s?->ca2) }}</td>
                         <td class="num">{{ $fmt($s?->ca3) }}</td>
+                        @if ($showCa4)
+                            <td class="num">{{ $fmt($s?->ca4) }}</td>
+                        @endif
                         <td class="num">{{ $fmt($s?->exam_score) }}</td>
                     @endif
                     <td class="num"><strong>{{ $fmt($line['total']) }}</strong></td>
@@ -295,13 +305,13 @@
                     <td>{{ $line['grade']['remark'] ?? '' }}</td>
                 </tr>
             @empty
-                <tr><td class="subject" colspan="{{ $cumulative ? 11 : 8 }}">No subjects for this class.</td></tr>
+                <tr><td class="subject" colspan="{{ ($cumulative ? 11 : 8) + ($showCa4 ? 1 : 0) }}">No subjects for this class.</td></tr>
             @endforelse
         </tbody>
         @if ($card['count'])
             <tfoot>
                 <tr>
-                    <td class="subject" colspan="5">{{ $cumulative ? 'Session total' : 'Total' }}</td>
+                    <td class="subject" colspan="{{ $showCa4 ? 6 : 5 }}">{{ $cumulative ? 'Session total' : 'Total' }}</td>
                     @if ($cumulative)
                         <td class="num">{{ $fmt($card['termSum'] ?? null) }}</td>
                         <td colspan="2"></td>

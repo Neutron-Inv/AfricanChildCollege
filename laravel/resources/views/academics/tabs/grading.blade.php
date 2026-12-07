@@ -65,7 +65,7 @@
 
 <div class="card mt-5 max-w-3xl">
     <h3 class="text-base font-semibold">Marking schemes</h3>
-    <p class="mt-1 text-sm text-gray-500">Set the highest mark for CA1, CA2, CA3 and the exam. The four marks together still cannot pass 100.</p>
+    <p class="mt-1 text-sm text-gray-500">Set the highest mark for each CA and the exam. Leave CA4 at 0 to keep three CAs. A number above 0 adds a fourth CA for the classes you check in this session. A class in another session is unchanged unless that session’s own class is checked here. Classes with no scheme keep CA 10, CA 10, CA 10 and exam 70. Saved scores stay as they are until a CA4 mark is entered. The marks together still cannot pass 100.</p>
 
     @if ($sessions->isNotEmpty())
         <form method="GET" action="{{ route('academics') }}" class="mt-4 max-w-xs">
@@ -94,12 +94,12 @@
             <form method="POST" action="{{ route('academics.marking-schemes.update', $scheme) }}" class="rounded-md border border-black/10 p-4">
                 @csrf @method('PUT')
                 <input type="hidden" name="session_id" value="{{ $selectedSession?->id }}">
-                <div class="grid gap-3 sm:grid-cols-5">
-                    <div class="sm:col-span-5">
+                <div class="grid gap-3 sm:grid-cols-6">
+                    <div class="sm:col-span-6">
                         <label class="text-xs font-medium text-gray-500" for="scheme-name-{{ $scheme->id }}">Name</label>
                         <input id="scheme-name-{{ $scheme->id }}" name="name" value="{{ $scheme->name }}" maxlength="80" class="form-input mt-1" @disabled(! $canEditGrading) required>
                     </div>
-                    @foreach (['ca1_max' => 'CA1', 'ca2_max' => 'CA2', 'ca3_max' => 'CA3', 'exam_max' => 'Exam'] as $field => $label)
+                    @foreach (['ca1_max' => 'CA1', 'ca2_max' => 'CA2', 'ca3_max' => 'CA3', 'ca4_max' => 'CA4', 'exam_max' => 'Exam'] as $field => $label)
                         <div>
                             <label class="text-xs font-medium text-gray-500" for="{{ $field }}-{{ $scheme->id }}">{{ $label }}</label>
                             <input id="{{ $field }}-{{ $scheme->id }}" type="number" min="0" max="100" name="{{ $field }}" value="{{ $scheme->{$field} }}" class="form-input mt-1" @disabled(! $canEditGrading) required>
@@ -150,15 +150,15 @@
             @csrf
             <input type="hidden" name="session_id" value="{{ $selectedSession?->id }}">
             <h4 class="text-sm font-semibold">Add a marking scheme</h4>
-            <div class="mt-3 grid gap-3 sm:grid-cols-5">
-                <div class="sm:col-span-5">
+            <div class="mt-3 grid gap-3 sm:grid-cols-6">
+                <div class="sm:col-span-6">
                     <label class="text-xs font-medium text-gray-500" for="new-scheme-name">Name</label>
                     <input id="new-scheme-name" name="name" value="{{ old('name') }}" maxlength="80" class="form-input mt-1" placeholder="e.g. Junior classes" required>
                 </div>
-                @foreach (['ca1_max' => 'CA1', 'ca2_max' => 'CA2', 'ca3_max' => 'CA3', 'exam_max' => 'Exam'] as $field => $label)
+                @foreach (['ca1_max' => 'CA1', 'ca2_max' => 'CA2', 'ca3_max' => 'CA3', 'ca4_max' => 'CA4', 'exam_max' => 'Exam'] as $field => $label)
                     <div>
                         <label class="text-xs font-medium text-gray-500" for="new-{{ $field }}">{{ $label }}</label>
-                        <input id="new-{{ $field }}" type="number" min="0" max="100" name="{{ $field }}" value="{{ old($field, $field === 'exam_max' ? 70 : 10) }}" class="form-input mt-1" required>
+                        <input id="new-{{ $field }}" type="number" min="0" max="100" name="{{ $field }}" value="{{ old($field, $field === 'exam_max' ? 70 : ($field === 'ca4_max' ? 0 : 10)) }}" class="form-input mt-1" required>
                     </div>
                 @endforeach
             </div>

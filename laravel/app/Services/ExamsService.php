@@ -41,14 +41,12 @@ class ExamsService
 
     public const MAX_TOTAL = 100;
 
-    /** @var array<string, array{ca1: int, ca2: int, ca3: int, exam: int, total: int, name: ?string}> */
-    private array $limitCache = [];
-
     /** Request key => subject_scores column. */
     public const FIELDS = [
         'ca1' => 'ca1',
         'ca2' => 'ca2',
         'ca3' => 'ca3',
+        'ca4' => 'ca4',
         'exam' => 'exam_score',
     ];
 
@@ -453,7 +451,7 @@ class ExamsService
     {
         $raw = $score->total !== null
             ? (float) $score->total
-            : (float) $score->ca1 + (float) $score->ca2 + (float) $score->ca3 + (float) $score->exam_score;
+            : (float) $score->ca1 + (float) $score->ca2 + (float) $score->ca3 + (float) $score->ca4 + (float) $score->exam_score;
 
         return (float) $this->wholeNumber($raw);
     }
@@ -468,7 +466,7 @@ class ExamsService
      * Mark ceilings for a class. A class on a marking scheme uses that scheme.
      * Every other class uses CA 10, CA 10, CA 10 and exam 70.
      *
-     * @return array{ca1: int, ca2: int, ca3: int, exam: int, total: int, name: ?string}
+     * @return array{ca1: int, ca2: int, ca3: int, ca4: int, exam: int, total: int, name: ?string}
      */
     public function limitsFor(SchoolClass|string|null $class): array
     {
@@ -477,27 +475,46 @@ class ExamsService
             return self::defaultLimits();
         }
 
-        if (! array_key_exists($classId, $this->limitCache)) {
-            $scheme = MarkingScheme::query()
-                ->whereHas('classes', fn ($query) => $query->where('classes.id', $classId))
-                ->first();
-            $this->limitCache[$classId] = $scheme ? $scheme->limits() : self::defaultLimits();
-        }
+        $scheme = MarkingScheme::query()
+            ->whereHas('classes', fn ($query) => $query->where('classes.id', $classId))
+            ->first();
 
-        return $this->limitCache[$classId];
+        return $scheme ? $scheme->limits() : self::defaultLimits();
     }
 
-    /** @return array{ca1: int, ca2: int, ca3: int, exam: int, total: int, name: null} */
+    /** @return array{ca1: int, ca2: int, ca3: int, ca4: int, exam: int, total: int, name: null} */
     public static function defaultLimits(): array
     {
         return [
             'ca1' => self::MAX_CA,
             'ca2' => self::MAX_CA,
             'ca3' => self::MAX_CA,
+            'ca4' => 0,
             'exam' => self::MAX_EXAM,
             'total' => self::MAX_TOTAL,
             'name' => null,
         ];
+    }
+
+    /**
+     * Columns a mark sheet shows. CA4 appears only when this class's scheme allows it.
+     *
+     * @param  array{ca1: int, ca2: int, ca3: int, ca4: int, exam: int}  $limits
+     * @return list<array{0: string, 1: string, 2: int, 3: string}>
+     */
+    public static function markColumns(array $limits): array
+    {
+        $columns = [
+            ['ca1', 'ca1', (int) $limits['ca1'], 'CA1'],
+            ['ca2', 'ca2', (int) $limits['ca2'], 'CA2'],
+            ['ca3', 'ca3', (int) $limits['ca3'], 'CA3'],
+        ];
+        if ((int) ($limits['ca4'] ?? 0) > 0) {
+            $columns[] = ['ca4', 'ca4', (int) $limits['ca4'], 'CA4'];
+        }
+        $columns[] = ['exam', 'exam_score', (int) $limits['exam'], 'Exam'];
+
+        return $columns;
     }
 
     // ------------------------------------------------------------ Score entry
@@ -605,7 +622,7 @@ class ExamsService
      * Validate one row of marks.
      *
      * @param  array<string, mixed>  $input
-     * @param  array{ca1: int, ca2: int, ca3: int, exam: int, total: int, name: ?string}  $limits
+     * @param  array{ca1: int, ca2: int, ca3: int, ca4: int, exam: int, total: int, name: ?string}  $limits
      * @return array<string, mixed>|null column => value, or null when the row is blank
      */
     private function parseMarks(array $input, string $label, array $limits): ?array
@@ -615,7 +632,11 @@ class ExamsService
         $values = [];
         $filled = false;
         foreach (self::FIELDS as $key => $column) {
-            $max = $limits[$key];
+            $max = (int) ($limits[$key] ?? 0);
+            // A scheme without CA4 does not send the field. Leave any stored mark untouched.
+            if ($max <= 0 && ! array_key_exists($key, $input)) {
+                continue;
+            }
             $mark = $this->parseMark($input[$key] ?? null, $max, strtoupper($key === 'exam' ? 'exam' : $key), $label);
             $filled = $filled || $mark !== null;
             $values[$column] = $absent ? 0.0 : ($mark ?? 0.0);
@@ -1074,14 +1095,14 @@ class ExamsService
                 ];
 
                 if ($current && ! $current->absent) {
-                    $ca = $this->wholeNumber((float) $current->ca1 + (float) $current->ca2 + (float) $current->ca3);
-                    $exam = $this->wholeNumber((float) $current->exam_score);
                     $limits = $this->limitsFor($class);
+                    $ca = $this->wholeNumber((float) $current->ca1 + (float) $current->ca2 + (float) $current->ca3 + (float) $current->ca4);
+                    $exam = $this->wholeNumber((float) $current->exam_score);
                     $classwork[] = [
                         'subject' => (string) $classSubject->subject?->name,
                         'ca' => $ca,
                         'exam' => $exam,
-                        'caPercent' => $this->share($ca, $limits['ca1'] + $limits['ca2'] + $limits['ca3']),
+                        'caPercent' => $this->share($ca, $limits['ca1'] + $limits['ca2'] + $limits['ca3'] + $limits['ca4']),
                         'examPercent' => $this->share($exam, $limits['exam']),
                     ];
                 }

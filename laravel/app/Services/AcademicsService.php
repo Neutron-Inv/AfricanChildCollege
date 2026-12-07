@@ -1124,7 +1124,7 @@ class AcademicsService
     }
 
     /**
-     * @param  array{name: string, ca1_max: int, ca2_max: int, ca3_max: int, exam_max: int}  $data
+     * @param  array{name: string, ca1_max: int, ca2_max: int, ca3_max: int, ca4_max?: int, exam_max: int}  $data
      * @param  list<string>  $classIds
      */
     public function createMarkingScheme(array $data, array $classIds, ?string $sessionId): MarkingScheme
@@ -1142,7 +1142,7 @@ class AcademicsService
     }
 
     /**
-     * @param  array{name: string, ca1_max: int, ca2_max: int, ca3_max: int, exam_max: int}  $data
+     * @param  array{name: string, ca1_max: int, ca2_max: int, ca3_max: int, ca4_max?: int, exam_max: int}  $data
      * @param  list<string>  $classIds
      */
     public function updateMarkingScheme(MarkingScheme $scheme, array $data, array $classIds, ?string $sessionId): MarkingScheme
@@ -1220,11 +1220,11 @@ class AcademicsService
         }
     }
 
-    /** @param  array{ca1_max: int, ca2_max: int, ca3_max: int, exam_max: int}  $data */
+    /** @param  array{ca1_max: int, ca2_max: int, ca3_max: int, ca4_max?: int, exam_max: int}  $data */
     private function assertSchemeLimits(array $data): void
     {
-        foreach (['ca1_max' => 'CA1', 'ca2_max' => 'CA2', 'ca3_max' => 'CA3', 'exam_max' => 'Exam'] as $key => $label) {
-            $value = (int) $data[$key];
+        foreach (['ca1_max' => 'CA1', 'ca2_max' => 'CA2', 'ca3_max' => 'CA3', 'ca4_max' => 'CA4', 'exam_max' => 'Exam'] as $key => $label) {
+            $value = (int) ($data[$key] ?? 0);
             if ($value < 0 || $value > 100) {
                 throw new DomainException("{$label} must be a whole number from 0 to 100.");
             }

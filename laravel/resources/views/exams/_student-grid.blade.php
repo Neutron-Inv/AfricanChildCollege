@@ -2,6 +2,7 @@
 @php
     $fmt = fn ($v) => $v === null ? '' : (string) (int) round((float) $v);
     $limits = $limits ?? app(\App\Services\ExamsService::class)->limitsFor($class ?? null);
+    $columns = \App\Services\ExamsService::markColumns($limits);
 @endphp
 <form method="POST" action="{{ route('exams.scores.store') }}" class="card space-y-4"
       x-data="{ bands: @js($bands->values()), grade(t) { if (t === null) return ''; t = Math.round(t); const b = this.bands.find(b => t >= b.min && t <= b.max); return b ? b.letter : ''; } }">
@@ -26,7 +27,10 @@
     <p class="text-xs text-gray-500">
         Every subject for this student. Whole numbers only.
         @if ($limits['name']) {{ $limits['name'] }}. @endif
-        CA1 max {{ $limits['ca1'] }}, CA2 max {{ $limits['ca2'] }}, CA3 max {{ $limits['ca3'] }}, exam max {{ $limits['exam'] }}, total max {{ $limits['total'] }}.
+        @foreach ($columns as [$key, $col, $max, $label])
+            {{ $label }} max {{ $max }}{{ $loop->last ? '' : ',' }}
+        @endforeach
+        , total max {{ $limits['total'] }}.
         Leave a subject blank to skip it.
     </p>
 
@@ -38,10 +42,9 @@
                 <thead class="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                     <tr>
                         <th class="px-4 py-2 font-medium">Subject</th>
-                        <th class="px-2 py-2 text-right font-medium">CA1 <span class="font-normal normal-case text-gray-400">/{{ $limits['ca1'] }}</span></th>
-                        <th class="px-2 py-2 text-right font-medium">CA2 <span class="font-normal normal-case text-gray-400">/{{ $limits['ca2'] }}</span></th>
-                        <th class="px-2 py-2 text-right font-medium">CA3 <span class="font-normal normal-case text-gray-400">/{{ $limits['ca3'] }}</span></th>
-                        <th class="px-2 py-2 text-right font-medium">Exam <span class="font-normal normal-case text-gray-400">/{{ $limits['exam'] }}</span></th>
+                        @foreach ($columns as [$key, $col, $max, $label])
+                            <th class="px-2 py-2 text-right font-medium">{{ $label }} <span class="font-normal normal-case text-gray-400">/{{ $max }}</span></th>
+                        @endforeach
                         <th class="px-2 py-2 text-center font-medium">Absent</th>
                         <th class="px-2 py-2 text-right font-medium">Total</th>
                         <th class="px-4 py-2 text-center font-medium">Grade</th>
@@ -58,9 +61,12 @@
                             $name = "scores[{$enrolment->id}][{$cs->id}]";
                         @endphp
                         <tr x-data="{
-                                ca1: @js((string) $v('ca1', 'ca1')), ca2: @js((string) $v('ca2', 'ca2')), ca3: @js((string) $v('ca3', 'ca3')), exam: @js((string) $v('exam', 'exam_score')),
+                                @foreach ($columns as [$field, $col, $max, $label])
+                                    {{ $field }}: @js((string) $v($field, $col)),
+                                @endforeach
+                                keys: @js(array_column($columns, 0)),
                                 absent: @js((bool) old("$key.absent", $s?->absent)),
-                                get total() { if (this.absent) return 0; const f = [this.ca1, this.ca2, this.ca3, this.exam]; if (f.every(x => x === '' || x === null)) return null; return f.reduce((a, x) => a + (parseInt(x, 10) || 0), 0); }
+                                get total() { if (this.absent) return 0; const f = this.keys.map(k => this[k]); if (f.every(x => x === '' || x === null)) return null; return f.reduce((a, x) => a + (parseInt(x, 10) || 0), 0); }
                              }">
                             <td class="px-4 py-2 font-medium">
                                 {{ $cs->subject?->name }}
@@ -68,7 +74,7 @@
                                     <span class="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800">Elective</span>
                                 @endif
                             </td>
-                            @foreach ([['ca1', 'ca1', $limits['ca1']], ['ca2', 'ca2', $limits['ca2']], ['ca3', 'ca3', $limits['ca3']], ['exam', 'exam_score', $limits['exam']]] as [$f, $col, $max])
+                            @foreach ($columns as [$f, $col, $max, $label])
                                 <td class="px-2 py-2">
                                     <input type="number" step="1" min="0" max="{{ $max }}" inputmode="numeric" pattern="[0-9]*"
                                            name="{{ $name }}[{{ $f }}]" x-model="{{ $f }}" :disabled="absent"

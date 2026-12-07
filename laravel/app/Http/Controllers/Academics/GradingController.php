@@ -65,7 +65,7 @@ class GradingController extends Controller
         return MarkingScheme::query()->find($id) ?? abort(404);
     }
 
-    /** @return array{fields: array{name: string, ca1_max: int, ca2_max: int, ca3_max: int, exam_max: int}, classes: list<string>, session: ?string} */
+    /** @return array{fields: array{name: string, ca1_max: int, ca2_max: int, ca3_max: int, ca4_max: int, exam_max: int}, classes: list<string>, session: ?string} */
     private function schemeData(Request $request): array
     {
         $data = $request->validate([
@@ -73,6 +73,7 @@ class GradingController extends Controller
             'ca1_max' => ['required', 'integer', 'between:0,100'],
             'ca2_max' => ['required', 'integer', 'between:0,100'],
             'ca3_max' => ['required', 'integer', 'between:0,100'],
+            'ca4_max' => ['sometimes', 'integer', 'between:0,100'],
             'exam_max' => ['required', 'integer', 'between:0,100'],
             'classes' => ['sometimes', 'array'],
             'classes.*' => ['string'],
@@ -85,6 +86,7 @@ class GradingController extends Controller
                 'ca1_max' => (int) $data['ca1_max'],
                 'ca2_max' => (int) $data['ca2_max'],
                 'ca3_max' => (int) $data['ca3_max'],
+                'ca4_max' => (int) ($data['ca4_max'] ?? 0),
                 'exam_max' => (int) $data['exam_max'],
             ],
             'classes' => array_values($data['classes'] ?? []),

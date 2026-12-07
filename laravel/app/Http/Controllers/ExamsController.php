@@ -88,6 +88,7 @@ class ExamsController extends Controller
             'scores.*.*.ca1' => ['nullable'],
             'scores.*.*.ca2' => ['nullable'],
             'scores.*.*.ca3' => ['nullable'],
+            'scores.*.*.ca4' => ['nullable'],
             'scores.*.*.exam' => ['nullable'],
             'scores.*.*.absent' => ['nullable'],
         ]);

@@ -304,7 +304,7 @@ class ExamsTest extends TestCase
             ->assertOk()
             ->assertSee('Mark sheet')
             ->assertSee('Broadsheet')
-            ->assertDontSee('Report card');
+            ->assertDontSee('view=report', false);
 
         // Asking for the office mark sheet falls back to the teacher Mark sheet (English only).
         $this->get(self::HOST.'/exams?view=marksheet&class='.$this->class->id)
@@ -316,7 +316,7 @@ class ExamsTest extends TestCase
         $this->followingRedirects()
             ->get(self::HOST.'/exams?view=report&class='.$this->class->id)
             ->assertOk()
-            ->assertDontSee('Report card');
+            ->assertDontSee('view=report', false);
         $this->put(self::HOST.'/exams/report', [
             'term_id' => $this->term->id,
             'enrolment_id' => $this->kay->id,
@@ -351,7 +351,7 @@ class ExamsTest extends TestCase
             ->assertOk()
             ->assertSee('Mark sheet')
             ->assertSee('Broadsheet')
-            ->assertSee('Report card');
+            ->assertSee('view=report', false);
 
         $this->get(self::HOST.'/exams?view=broadsheet&class='.$this->class->id)
             ->assertOk()
@@ -376,16 +376,16 @@ class ExamsTest extends TestCase
 
         $this->get(self::HOST.'/exams?class='.$this->class->id)
             ->assertOk()
-            ->assertSee('Report card');
+            ->assertSee('view=report', false);
 
         $this->get(self::HOST.'/exams?class='.$this->otherClass->id)
             ->assertOk()
-            ->assertDontSee('Report card');
+            ->assertDontSee('view=report', false);
 
         $this->followingRedirects()
             ->get(self::HOST.'/exams?view=report&class='.$this->otherClass->id)
             ->assertOk()
-            ->assertDontSee('Report card')
+            ->assertDontSee('view=report', false)
             ->assertSee('Broadsheet');
     }
 
@@ -478,6 +478,70 @@ class ExamsTest extends TestCase
 
         $this->save($this->row($this->kay, $this->mathsCs, ['ca1' => 21]))
             ->assertSessionHas('error');
+    }
+
+    public function test_a_fourth_ca_applies_only_to_classes_on_a_scheme_that_sets_it(): void
+    {
+        $this->as(Role::ADMIN);
+
+        $this->save($this->row($this->kay, $this->mathsCs, ['ca1' => 10, 'ca2' => 10, 'ca3' => 10, 'exam' => 40]))
+            ->assertSessionHas('success');
+
+        $this->assertSame('70.00', (string) Tenant::run($this->school, fn () => SubjectScore::query()->where('enrolment_id', $this->kay->id)->first()->total));
+
+        $this->get(self::HOST.'/exams?view=marksheet&class='.$this->class->id.'&subject='.$this->mathsCs->id)
+            ->assertOk()
+            ->assertDontSee('>CA4<', false);
+
+        $this->post(self::HOST.'/academics/marking-schemes', [
+            'name' => 'Four CA',
+            'ca1_max' => 10,
+            'ca2_max' => 10,
+            'ca3_max' => 10,
+            'ca4_max' => 10,
+            'exam_max' => 60,
+            'session_id' => $this->term->session_id,
+            'classes' => [$this->class->id],
+        ])->assertRedirect();
+
+        $this->get(self::HOST.'/exams?view=marksheet&class='.$this->class->id.'&subject='.$this->mathsCs->id)
+            ->assertOk()
+            ->assertSee('CA4 max 10', false)
+            ->assertSee('name="scores['.$this->kay->id.']['.$this->mathsCs->id.'][ca4]"', false);
+
+        $this->get(self::HOST.'/exams?view=marksheet&class='.$this->otherClass->id.'&subject='.$this->otherMathsCs->id)
+            ->assertOk()
+            ->assertDontSee('CA4 max', false);
+
+        $this->assertSame('70.00', (string) Tenant::run($this->school, fn () => SubjectScore::query()->where('enrolment_id', $this->kay->id)->first()->total));
+
+        $this->save($this->row($this->kay, $this->mathsCs, ['ca1' => 10, 'ca2' => 10, 'ca3' => 10, 'ca4' => 5, 'exam' => 40]))
+            ->assertSessionHas('success');
+
+        $this->assertSame('75.00', (string) Tenant::run($this->school, fn () => SubjectScore::query()->where('enrolment_id', $this->kay->id)->first()->total));
+
+        $this->save($this->row($this->kay, $this->mathsCs, ['ca4' => 11]))
+            ->assertSessionHas('error');
+
+        Tenant::run($this->school, fn () => SubjectScore::create([
+            'term_id' => $this->term->id,
+            'enrolment_id' => $this->other->id,
+            'class_subject_id' => $this->otherMathsCs->id,
+            'ca1' => 5,
+            'ca4' => 4,
+            'exam_score' => 10,
+        ]));
+
+        $this->save($this->row($this->other, $this->otherMathsCs, ['ca1' => 6, 'ca2' => 0, 'ca3' => 0, 'exam' => 10]))
+            ->assertSessionHas('success');
+
+        $kept = Tenant::run($this->school, fn () => SubjectScore::query()->where('enrolment_id', $this->other->id)->first());
+        $this->assertSame('4.00', (string) $kept->ca4);
+        $this->assertSame('20.00', (string) $kept->total);
+
+        $this->get(self::HOST.'/exams?view=report&term='.$this->term->id.'&class='.$this->class->id)
+            ->assertOk()
+            ->assertSee('>CA4<', false);
     }
 
     // --------------------------------------------------------- Broadsheet/report
