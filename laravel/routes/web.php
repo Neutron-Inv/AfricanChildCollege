@@ -121,9 +121,12 @@ Route::middleware('auth')->group(function () {
             ->middleware('role:ADMIN,REGISTRAR,TEACHER,PLATFORM_OWNER')
             ->name('enrolment.electives');
 
-        Route::put('/academics/grading', [GradingController::class, 'update'])
-            ->middleware('role:ADMIN,PLATFORM_OWNER')
-            ->name('academics.grading.update');
+        Route::middleware('role:ADMIN,PLATFORM_OWNER')->group(function () {
+            Route::put('/academics/grading', [GradingController::class, 'update'])->name('academics.grading.update');
+            Route::post('/academics/marking-schemes', [GradingController::class, 'storeScheme'])->name('academics.marking-schemes.store');
+            Route::put('/academics/marking-schemes/{scheme}', [GradingController::class, 'updateScheme'])->name('academics.marking-schemes.update');
+            Route::delete('/academics/marking-schemes/{scheme}', [GradingController::class, 'destroyScheme'])->name('academics.marking-schemes.destroy');
+        });
 
         // Timetable: everyone signed in can view (students/parents see only their classes);
         // ADMIN / REGISTRAR manage periods.

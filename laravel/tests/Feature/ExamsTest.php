@@ -436,7 +436,48 @@ class ExamsTest extends TestCase
         $this->get(self::HOST.'/exams/report.pdf?term='.$third->id.'&enrolment='.$this->kay->id.'&preview=html')
             ->assertOk()
             ->assertSee('Cumulative percentage')
-            ->assertSee('75.00');
+            ->assertSee('75.00')
+            ->assertSee('2 of 2');
+
+        $this->school->update(['show_positions' => false]);
+
+        $this->get(self::HOST.'/exams?view=report&class='.$this->class->id.'&term='.$third->id.'&enrolment='.$this->kay->id)
+            ->assertOk()
+            ->assertSee('75.00')
+            ->assertDontSee('2 of 2')
+            ->assertDontSee('1st of 2')
+            ->assertDontSee('Place in class');
+
+        $this->get(self::HOST.'/exams/report.pdf?term='.$third->id.'&enrolment='.$this->kay->id.'&preview=html')
+            ->assertOk()
+            ->assertSee('75.00')
+            ->assertDontSee('Position')
+            ->assertDontSee('2 of 2');
+    }
+
+    public function test_a_class_marking_scheme_changes_the_score_ceilings_teachers_see(): void
+    {
+        $this->as(Role::ADMIN)->post(self::HOST.'/academics/marking-schemes', [
+            'name' => 'Junior',
+            'ca1_max' => 20,
+            'ca2_max' => 10,
+            'ca3_max' => 10,
+            'exam_max' => 60,
+            'session_id' => $this->term->session_id,
+            'classes' => [$this->class->id],
+        ])->assertRedirect();
+
+        $this->get(self::HOST.'/exams?view=marksheet&class='.$this->class->id.'&subject='.$this->mathsCs->id)
+            ->assertOk()
+            ->assertSee('Junior')
+            ->assertSee('CA1 max 20')
+            ->assertSee('/20', false);
+
+        $this->save($this->row($this->kay, $this->mathsCs, ['ca1' => 15, 'ca2' => 10, 'ca3' => 10, 'exam' => 40]))
+            ->assertSessionHas('success');
+
+        $this->save($this->row($this->kay, $this->mathsCs, ['ca1' => 21]))
+            ->assertSessionHas('error');
     }
 
     // --------------------------------------------------------- Broadsheet/report
@@ -453,11 +494,17 @@ class ExamsTest extends TestCase
     public function test_broadsheet_shows_totals_average_and_position(): void
     {
         $this->seedScores();
+        Tenant::run($this->school, function () {
+            SubjectScore::query()
+                ->where('enrolment_id', $this->kay->id)
+                ->where('class_subject_id', $this->englishCs->id)
+                ->update(['exam_score' => 36]); // English 51; with Mathematics 90 the average is 70.50
+        });
         $this->as(Role::REGISTRAR);
 
         $response = $this->get(self::HOST.'/exams?view=broadsheet&class='.$this->class->id)->assertOk();
-        $response->assertSeeInOrder(['★', 'Kay Ade', '50', '90', '140', '70', '1'])
-            ->assertSeeInOrder(['Zed Bello', '-', '35', '35', '35', '2'])
+        $response->assertSeeInOrder(['★', 'Kay Ade', '51', '90', '141', '70.50', '1'])
+            ->assertSeeInOrder(['Zed Bello', '-', '35', '35', '35.00', '2'])
             ->assertSee('Mathematics')
             ->assertSee('English')
             ->assertSee('Highest total')
@@ -486,6 +533,11 @@ class ExamsTest extends TestCase
             ->assertOk();
         $preview->assertHeader('content-type', 'application/pdf');
         $this->assertStringContainsString('inline', (string) $preview->headers->get('content-disposition'));
+
+        $this->get(self::HOST.'/exams/broadsheet.pdf?class='.$this->class->id.'&term='.$this->term->id.'&preview=html')
+            ->assertOk()
+            ->assertSee('70.50')
+            ->assertSee('35.00');
     }
 
     public function test_report_card_shows_subjects_grades_and_office_can_edit_days(): void
@@ -554,7 +606,9 @@ class ExamsTest extends TestCase
         $this->get(self::HOST.'/exams?view=report&class='.$this->class->id.'&enrolment='.$this->kay->id)
             ->assertOk()
             ->assertSee("Teacher's comment", false)
-            ->assertDontSee('name="days_present"', false);
+            ->assertSee('name="days_present"', false)
+            ->assertSee('name="days_absent"', false)
+            ->assertDontSee('Principal\'s comment');
 
         $this->put(self::HOST.'/exams/report', [
             'term_id' => $this->term->id,
@@ -564,6 +618,7 @@ class ExamsTest extends TestCase
             'teacher_comment' => 'Keeps improving.',
             'ratings' => ['honesty' => 4, 'dexterity' => 2, 'neatness' => null],
             'days_present' => 40,
+            'days_absent' => 2,
         ])->assertSessionHas('success');
 
         $report = Tenant::run($this->school, fn () => TermReport::query()->with('ratings')->first());
@@ -571,7 +626,16 @@ class ExamsTest extends TestCase
         $this->assertSame(4, $report->score('honesty'));
         $this->assertSame(2, $report->score('dexterity'));
         $this->assertNull($report->score('neatness'));
-        $this->assertSame(0, $report->days_present);
+        $this->assertSame(40, $report->days_present);
+        $this->assertSame(2, $report->days_absent);
+
+        $this->put(self::HOST.'/exams/report', [
+            'term_id' => $this->term->id,
+            'enrolment_id' => $this->kay->id,
+            'days_present' => 55,
+            'days_absent' => 10,
+        ])->assertSessionHas('error');
+        $this->assertSame(40, Tenant::run($this->school, fn () => TermReport::query()->first())->days_present);
 
         $this->put(self::HOST.'/exams/report', [
             'term_id' => $this->term->id,

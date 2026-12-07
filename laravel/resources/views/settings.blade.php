@@ -48,6 +48,19 @@
             <x-input-error :messages="$errors->get('primary_color')" class="mt-1" />
         </div>
 
+        <div class="flex items-center justify-between gap-4 border-t border-black/5 pt-5">
+            <div>
+                <p class="text-sm font-semibold">Report card positions</p>
+                <p class="mt-0.5 text-xs text-gray-500">When this is off, report cards leave out “position x of x” in the preview and the PDF.</p>
+            </div>
+            <label class="relative inline-flex shrink-0 cursor-pointer items-center">
+                <input type="hidden" name="show_positions" value="0">
+                <input type="checkbox" name="show_positions" value="1" role="switch" aria-label="Show positions on report cards" class="peer sr-only" @checked(filter_var(old('show_positions', $school->show_positions), FILTER_VALIDATE_BOOLEAN))>
+                <span class="h-6 w-11 rounded-full bg-gray-300 transition peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-checked:bg-[var(--primary)]"></span>
+                <span class="pointer-events-none absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5"></span>
+            </label>
+        </div>
+
         <div class="grid gap-6 border-t border-black/5 pt-5 sm:grid-cols-2">
             <div>
                 <x-input-label for="logo" value="School logo" />

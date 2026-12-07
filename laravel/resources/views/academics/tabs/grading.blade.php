@@ -62,3 +62,126 @@
         @endif
     </div>
 @endif
+
+<div class="card mt-5 max-w-3xl">
+    <h3 class="text-base font-semibold">Marking schemes</h3>
+    <p class="mt-1 text-sm text-gray-500">Set the highest mark for CA1, CA2, CA3 and the exam. Check the classes that use a scheme. A class can sit on one scheme, so checking it here takes it off the previous one. Classes with no scheme use CA 10, CA 10, CA 10 and exam 70. The four marks together still cannot pass 100.</p>
+
+    @if ($sessions->isNotEmpty())
+        <form method="GET" action="{{ route('academics') }}" class="mt-4 max-w-xs">
+            <input type="hidden" name="tab" value="grading">
+            <label for="scheme-session" class="text-xs font-medium text-gray-500">Session</label>
+            <select id="scheme-session" name="session" class="form-input mt-1" onchange="this.form.submit()">
+                @foreach ($sessions as $s)
+                    <option value="{{ $s->id }}" @selected($selectedSession && $s->id === $selectedSession->id)>{{ $s->name }}@if ($s->is_current) · current @endif</option>
+                @endforeach
+            </select>
+        </form>
+    @endif
+
+    @php
+        $schemeOf = [];
+        foreach ($schemes as $existing) {
+            foreach ($existing->classes as $linked) {
+                $schemeOf[$linked->id] = $existing;
+            }
+        }
+    @endphp
+
+    <div class="mt-5 space-y-4">
+        @forelse ($schemes as $scheme)
+            @php $checked = $scheme->classes->pluck('id')->all(); @endphp
+            <form method="POST" action="{{ route('academics.marking-schemes.update', $scheme) }}" class="rounded-md border border-black/10 p-4">
+                @csrf @method('PUT')
+                <input type="hidden" name="session_id" value="{{ $selectedSession?->id }}">
+                <div class="grid gap-3 sm:grid-cols-5">
+                    <div class="sm:col-span-5">
+                        <label class="text-xs font-medium text-gray-500" for="scheme-name-{{ $scheme->id }}">Name</label>
+                        <input id="scheme-name-{{ $scheme->id }}" name="name" value="{{ $scheme->name }}" maxlength="80" class="form-input mt-1" @disabled(! $canEditGrading) required>
+                    </div>
+                    @foreach (['ca1_max' => 'CA1', 'ca2_max' => 'CA2', 'ca3_max' => 'CA3', 'exam_max' => 'Exam'] as $field => $label)
+                        <div>
+                            <label class="text-xs font-medium text-gray-500" for="{{ $field }}-{{ $scheme->id }}">{{ $label }}</label>
+                            <input id="{{ $field }}-{{ $scheme->id }}" type="number" min="0" max="100" name="{{ $field }}" value="{{ $scheme->{$field} }}" class="form-input mt-1" @disabled(! $canEditGrading) required>
+                        </div>
+                    @endforeach
+                </div>
+                @if ($schemeClasses->isEmpty())
+                    <p class="mt-3 text-xs text-gray-500">No classes in this session yet.</p>
+                @else
+                    <fieldset class="mt-3">
+                        <legend class="text-xs font-medium text-gray-500">Classes</legend>
+                        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                            @foreach ($schemeClasses as $class)
+                                @php $other = $schemeOf[$class->id] ?? null; @endphp
+                                <label class="flex items-start gap-2 text-sm">
+                                    <input type="checkbox" name="classes[]" value="{{ $class->id }}" class="mt-0.5 rounded border-gray-300" @checked(in_array($class->id, $checked, true)) @disabled(! $canEditGrading)>
+                                    <span>
+                                        {{ $class->display_name }}
+                                        @if ($other && $other->id !== $scheme->id)
+                                            <span class="block text-xs text-gray-500">Moves from {{ $other->name }}</span>
+                                        @endif
+                                    </span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </fieldset>
+                @endif
+                @if ($canEditGrading)
+                    <div class="mt-4 flex items-center gap-3">
+                        <button class="btn-primary">Save scheme</button>
+                        <button type="submit" form="delete-scheme-{{ $scheme->id }}" class="text-sm font-medium text-red-700 hover:underline" onclick="return confirm('Delete this marking scheme? Its classes go back to CA 10 and exam 70.')">Delete</button>
+                    </div>
+                @endif
+            </form>
+            @if ($canEditGrading)
+                <form id="delete-scheme-{{ $scheme->id }}" method="POST" action="{{ route('academics.marking-schemes.destroy', $scheme) }}" class="hidden">
+                    @csrf @method('DELETE')
+                    <input type="hidden" name="session_id" value="{{ $selectedSession?->id }}">
+                </form>
+            @endif
+        @empty
+            <p class="text-sm text-gray-500">No marking schemes yet. Classes use CA 10, CA 10, CA 10 and exam 70.</p>
+        @endforelse
+    </div>
+
+    @if ($canEditGrading)
+        <form method="POST" action="{{ route('academics.marking-schemes.store') }}" class="mt-6 border-t border-black/5 pt-5">
+            @csrf
+            <input type="hidden" name="session_id" value="{{ $selectedSession?->id }}">
+            <h4 class="text-sm font-semibold">Add a marking scheme</h4>
+            <div class="mt-3 grid gap-3 sm:grid-cols-5">
+                <div class="sm:col-span-5">
+                    <label class="text-xs font-medium text-gray-500" for="new-scheme-name">Name</label>
+                    <input id="new-scheme-name" name="name" value="{{ old('name') }}" maxlength="80" class="form-input mt-1" placeholder="e.g. Junior classes" required>
+                </div>
+                @foreach (['ca1_max' => 'CA1', 'ca2_max' => 'CA2', 'ca3_max' => 'CA3', 'exam_max' => 'Exam'] as $field => $label)
+                    <div>
+                        <label class="text-xs font-medium text-gray-500" for="new-{{ $field }}">{{ $label }}</label>
+                        <input id="new-{{ $field }}" type="number" min="0" max="100" name="{{ $field }}" value="{{ old($field, $field === 'exam_max' ? 70 : 10) }}" class="form-input mt-1" required>
+                    </div>
+                @endforeach
+            </div>
+            @if ($schemeClasses->isNotEmpty())
+                <fieldset class="mt-3">
+                    <legend class="text-xs font-medium text-gray-500">Classes</legend>
+                    <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                        @foreach ($schemeClasses as $class)
+                            @php $other = $schemeOf[$class->id] ?? null; @endphp
+                            <label class="flex items-start gap-2 text-sm">
+                                <input type="checkbox" name="classes[]" value="{{ $class->id }}" class="mt-0.5 rounded border-gray-300">
+                                <span>
+                                    {{ $class->display_name }}
+                                    @if ($other)
+                                        <span class="block text-xs text-gray-500">Moves from {{ $other->name }}</span>
+                                    @endif
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+            @endif
+            <button class="btn-primary mt-4">Add scheme</button>
+        </form>
+    @endif
+</div>

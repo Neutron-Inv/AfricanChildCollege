@@ -219,7 +219,7 @@
         <tr>
             <td>
                 <p class="student-name">
-                    @if (($card['position'] ?? null) === 1)
+                    @if (($school->show_positions ?? true) && ($card['position'] ?? null) === 1)
                         <img class="star" src="{{ $starDataUri }}" width="11" height="11" alt="Highest total">
                     @endif
                     {{ $student?->full_name }}
@@ -232,7 +232,9 @@
             </td>
             <td class="summary">
                 <div>{{ $cumulative ? 'Cumulative percentage' : 'Average' }} <strong>{{ $cumulative ? $pct($card['average']) : $fmt($card['average']) }}</strong></div>
-                <div>Position <strong>{{ $card['position'] ? $card['position'].' of '.$card['classSize'] : '—' }}</strong></div>
+                @if ($school->show_positions ?? true)
+                    <div>Position <strong>{{ $card['position'] ? $card['position'].' of '.$card['classSize'] : '—' }}</strong></div>
+                @endif
                 <div class="muted">Total {{ $card['count'] ? $fmt($card['sum']) : '—' }} · {{ $card['count'] }} {{ \Illuminate\Support\Str::plural('subject', $card['count']) }}</div>
             </td>
         </tr>

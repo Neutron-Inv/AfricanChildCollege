@@ -1,5 +1,6 @@
 @php
     $fmt = fn ($v) => $v === null || $v === '' ? '—' : (string) (int) round((float) $v);
+    $avg = fn ($v) => $v === null || $v === '' ? '—' : number_format((float) $v, 2, '.', '');
     $teacherName = $formTeacher
         ? trim($formTeacher->first_name.' '.$formTeacher->last_name)
         : null;
@@ -302,7 +303,7 @@
                             <td class="num meta-col">{{ $fmt($row['cells'][$cs->id] ?? null) }}</td>
                         @endforeach
                         <td class="num strong meta-col">{{ $row['count'] ? $fmt($row['sum']) : '—' }}</td>
-                        <td class="num meta-col">{{ $fmt($row['average']) }}</td>
+                        <td class="num meta-col">{{ $avg($row['average']) }}</td>
                         <td class="num strong meta-col">{{ $row['position'] ?? '—' }}</td>
                     </tr>
                 @endforeach

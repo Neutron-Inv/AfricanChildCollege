@@ -14,6 +14,7 @@ use App\Models\GradingScale;
 use App\Models\Invoice;
 use App\Models\Term;
 use App\Models\Level;
+use App\Models\MarkingScheme;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Staff;
@@ -761,5 +762,79 @@ class AcademicsTest extends TestCase
 
         $overlap = [['min_score' => 0, 'max_score' => 60, 'letter' => 'F', 'remark' => 'x'], ['min_score' => 50, 'max_score' => 100, 'letter' => 'P', 'remark' => 'y']];
         $this->put(self::HOST.'/academics/grading', ['bands' => $overlap])->assertSessionHas('error');
+    }
+
+    public function test_checking_a_class_on_a_marking_scheme_removes_it_from_the_previous_one(): void
+    {
+        $other = $this->tenant(fn () => SchoolClass::create([
+            'session_id' => $this->session->id,
+            'level_id' => $this->class->level_id,
+            'arm_id' => Arm::create(['name' => 'B'])->id,
+        ]));
+
+        $this->as(Role::ADMIN)->get(self::HOST.'/academics?tab=grading')
+            ->assertOk()
+            ->assertSee('Marking schemes')
+            ->assertSee('JSS1 A')
+            ->assertSee('Add scheme');
+
+        $this->as(Role::REGISTRAR)->post(self::HOST.'/academics/marking-schemes', [
+            'name' => 'Junior',
+            'ca1_max' => 20,
+            'ca2_max' => 10,
+            'ca3_max' => 10,
+            'exam_max' => 60,
+        ])->assertForbidden();
+
+        $this->as(Role::ADMIN)->post(self::HOST.'/academics/marking-schemes', [
+            'name' => 'Junior',
+            'ca1_max' => 20,
+            'ca2_max' => 10,
+            'ca3_max' => 10,
+            'exam_max' => 60,
+            'session_id' => $this->session->id,
+            'classes' => [$this->class->id, $other->id],
+        ])->assertSessionHas('success');
+
+        $junior = $this->tenant(fn () => MarkingScheme::query()->where('name', 'Junior')->first());
+        $this->assertEqualsCanonicalizing(
+            [$this->class->id, $other->id],
+            $this->tenant(fn () => $junior->classes()->pluck('id')->all()),
+        );
+
+        $this->post(self::HOST.'/academics/marking-schemes', [
+            'name' => 'Junior',
+            'ca1_max' => 10,
+            'ca2_max' => 10,
+            'ca3_max' => 10,
+            'exam_max' => 70,
+            'session_id' => $this->session->id,
+        ])->assertSessionHas('error');
+
+        $this->post(self::HOST.'/academics/marking-schemes', [
+            'name' => 'Senior',
+            'ca1_max' => 15,
+            'ca2_max' => 15,
+            'ca3_max' => 15,
+            'exam_max' => 55,
+            'session_id' => $this->session->id,
+            'classes' => [$this->class->id],
+        ])->assertSessionHas('success');
+
+        $this->tenant(function () use ($junior, $other) {
+            $junior->refresh();
+            $senior = MarkingScheme::query()->where('name', 'Senior')->first();
+            $this->assertSame([$other->id], $junior->classes()->pluck('id')->all());
+            $this->assertSame([$this->class->id], $senior->classes()->pluck('id')->all());
+        });
+
+        $this->delete(self::HOST.'/academics/marking-schemes/'.$junior->id, [
+            'session_id' => $this->session->id,
+        ])->assertSessionHas('success');
+
+        $this->assertNull($this->tenant(fn () => MarkingScheme::query()->find($junior->id)));
+        $this->tenant(function () use ($other) {
+            $this->assertSame(0, $other->markingSchemes()->count());
+        });
     }
 }

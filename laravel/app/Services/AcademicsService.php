@@ -14,6 +14,7 @@ use App\Models\GradingScale;
 use App\Models\Invoice;
 use App\Models\LessonPlan;
 use App\Models\Level;
+use App\Models\MarkingScheme;
 use App\Models\Period;
 use App\Models\Room;
 use App\Models\SchoolClass;
@@ -1112,6 +1113,122 @@ class AcademicsService
         AuditService::record('update', 'GradingScale', $scale->getKey(), ['bands' => $ordered->count()]);
 
         return $scale->load(['bands' => fn ($q) => $q->orderByDesc('min_score')]);
+    }
+
+    public function markingSchemes(): Collection
+    {
+        return MarkingScheme::query()
+            ->with('classes:id')
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * @param  array{name: string, ca1_max: int, ca2_max: int, ca3_max: int, exam_max: int}  $data
+     * @param  list<string>  $classIds
+     */
+    public function createMarkingScheme(array $data, array $classIds, ?string $sessionId): MarkingScheme
+    {
+        $this->assertSchemeName($data['name']);
+        $this->assertSchemeLimits($data);
+
+        return DB::transaction(function () use ($data, $classIds, $sessionId) {
+            $scheme = MarkingScheme::create($data);
+            $this->assignSchemeClasses($scheme, $classIds, $sessionId);
+            AuditService::record('create', 'MarkingScheme', $scheme->getKey(), ['name' => $scheme->name]);
+
+            return $scheme;
+        });
+    }
+
+    /**
+     * @param  array{name: string, ca1_max: int, ca2_max: int, ca3_max: int, exam_max: int}  $data
+     * @param  list<string>  $classIds
+     */
+    public function updateMarkingScheme(MarkingScheme $scheme, array $data, array $classIds, ?string $sessionId): MarkingScheme
+    {
+        $this->assertSchemeName($data['name'], $scheme->getKey());
+        $this->assertSchemeLimits($data);
+
+        DB::transaction(function () use ($scheme, $data, $classIds, $sessionId) {
+            $scheme->update($data);
+            $this->assignSchemeClasses($scheme, $classIds, $sessionId);
+        });
+
+        AuditService::record('update', 'MarkingScheme', $scheme->getKey(), ['name' => $scheme->name]);
+
+        return $scheme;
+    }
+
+    public function deleteMarkingScheme(MarkingScheme $scheme): void
+    {
+        $name = $scheme->name;
+        $id = $scheme->getKey();
+        $scheme->delete();
+        AuditService::record('delete', 'MarkingScheme', $id, ['name' => $name]);
+    }
+
+    /**
+     * A class belongs to one scheme. Checking it here takes it off any other scheme.
+     * Only classes in the given session are changed, so other years keep their assignment.
+     *
+     * @param  list<string>  $classIds
+     */
+    private function assignSchemeClasses(MarkingScheme $scheme, array $classIds, ?string $sessionId): void
+    {
+        $classIds = array_values(array_unique(array_filter($classIds)));
+        if (! $sessionId) {
+            if ($classIds !== []) {
+                throw new DomainException('Choose a session before assigning classes.');
+            }
+
+            return;
+        }
+
+        $inSession = SchoolClass::query()->where('session_id', $sessionId)->pluck('id');
+        $unknown = array_diff($classIds, $inSession->all());
+        if ($unknown !== []) {
+            throw new DomainException('Choose classes from this session.');
+        }
+
+        $drop = $inSession->diff($classIds)->all();
+        if ($drop !== []) {
+            $scheme->classes()->detach($drop);
+        }
+
+        if ($classIds === []) {
+            return;
+        }
+
+        DB::table('marking_scheme_class')->whereIn('class_id', $classIds)->delete();
+        $scheme->classes()->attach($classIds);
+    }
+
+    private function assertSchemeName(string $name, ?string $ignoreId = null): void
+    {
+        $name = trim($name);
+        if ($name === '') {
+            throw new DomainException('Give the marking scheme a name.');
+        }
+
+        $query = MarkingScheme::query()->where('name', $name);
+        if ($ignoreId) {
+            $query->whereKeyNot($ignoreId);
+        }
+        if ($query->exists()) {
+            throw new DomainException("A marking scheme named {$name} already exists.");
+        }
+    }
+
+    /** @param  array{ca1_max: int, ca2_max: int, ca3_max: int, exam_max: int}  $data */
+    private function assertSchemeLimits(array $data): void
+    {
+        foreach (['ca1_max' => 'CA1', 'ca2_max' => 'CA2', 'ca3_max' => 'CA3', 'exam_max' => 'Exam'] as $key => $label) {
+            $value = (int) $data[$key];
+            if ($value < 0 || $value > 100) {
+                throw new DomainException("{$label} must be a whole number from 0 to 100.");
+            }
+        }
     }
 
     // ---------------------------------------------------------------- Helpers

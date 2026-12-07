@@ -38,7 +38,7 @@ class AcademicsController extends Controller
             'sessions' => ['sessions' => $academics->sessions()],
             'departments' => ['departments' => $academics->departments(), 'teachers' => $academics->teachers()],
             'rooms' => ['rooms' => $academics->rooms()],
-            'grading' => ['scale' => $academics->defaultScale()],
+            'grading' => $this->gradingData($request, $academics),
         });
     }
 
@@ -93,6 +93,20 @@ class AcademicsController extends Controller
             'classes' => $office ? $academics->classes($selected?->getKey()) : collect(),
             'teachers' => $office ? $academics->teachers() : collect(),
             'selectedSubjectId' => $request->query('subject'),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function gradingData(Request $request, AcademicsService $academics): array
+    {
+        [$sessions, $selected] = $this->selectedSession($request, $academics);
+
+        return [
+            'scale' => $academics->defaultScale(),
+            'sessions' => $sessions,
+            'selectedSession' => $selected,
+            'schemeClasses' => $academics->classes($selected?->getKey()),
+            'schemes' => $academics->markingSchemes(),
         ];
     }
 

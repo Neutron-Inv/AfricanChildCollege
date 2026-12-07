@@ -9,6 +9,7 @@ use App\Models\ClassSubject;
 use App\Models\Enrolment;
 use App\Models\EnrolmentSubject;
 use App\Models\GradingScale;
+use App\Models\MarkingScheme;
 use App\Models\SchoolClass;
 use App\Models\StudentGuardian;
 use App\Models\SubjectScore;
@@ -39,6 +40,9 @@ class ExamsService
     public const MAX_EXAM = 70;
 
     public const MAX_TOTAL = 100;
+
+    /** @var array<string, array{ca1: int, ca2: int, ca3: int, exam: int, total: int, name: ?string}> */
+    private array $limitCache = [];
 
     /** Request key => subject_scores column. */
     public const FIELDS = [
@@ -454,10 +458,46 @@ class ExamsService
         return (float) $this->wholeNumber($raw);
     }
 
-    /** Nearest whole number. Scores and averages are never shown with a decimal. */
+    /** Nearest whole number. Subject scores are stored and shown as whole numbers. */
     public function wholeNumber(float|int $value): int
     {
         return (int) round((float) $value);
+    }
+
+    /**
+     * Mark ceilings for a class. A class on a marking scheme uses that scheme.
+     * Every other class uses CA 10, CA 10, CA 10 and exam 70.
+     *
+     * @return array{ca1: int, ca2: int, ca3: int, exam: int, total: int, name: ?string}
+     */
+    public function limitsFor(SchoolClass|string|null $class): array
+    {
+        $classId = $class instanceof SchoolClass ? $class->getKey() : $class;
+        if (! $classId) {
+            return self::defaultLimits();
+        }
+
+        if (! array_key_exists($classId, $this->limitCache)) {
+            $scheme = MarkingScheme::query()
+                ->whereHas('classes', fn ($query) => $query->where('classes.id', $classId))
+                ->first();
+            $this->limitCache[$classId] = $scheme ? $scheme->limits() : self::defaultLimits();
+        }
+
+        return $this->limitCache[$classId];
+    }
+
+    /** @return array{ca1: int, ca2: int, ca3: int, exam: int, total: int, name: null} */
+    public static function defaultLimits(): array
+    {
+        return [
+            'ca1' => self::MAX_CA,
+            'ca2' => self::MAX_CA,
+            'ca3' => self::MAX_CA,
+            'exam' => self::MAX_EXAM,
+            'total' => self::MAX_TOTAL,
+            'name' => null,
+        ];
     }
 
     // ------------------------------------------------------------ Score entry
@@ -525,7 +565,7 @@ class ExamsService
                     throw new DomainException("{$label}: the term does not belong to the student's session.");
                 }
 
-                $values = $this->parseMarks((array) $input, $label);
+                $values = $this->parseMarks((array) $input, $label, $this->limitsFor($classSubject->class_id));
                 if ($values === null) {
                     continue; // blank row
                 }
@@ -565,16 +605,17 @@ class ExamsService
      * Validate one row of marks.
      *
      * @param  array<string, mixed>  $input
+     * @param  array{ca1: int, ca2: int, ca3: int, exam: int, total: int, name: ?string}  $limits
      * @return array<string, mixed>|null column => value, or null when the row is blank
      */
-    private function parseMarks(array $input, string $label): ?array
+    private function parseMarks(array $input, string $label, array $limits): ?array
     {
         $absent = filter_var($input['absent'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         $values = [];
         $filled = false;
         foreach (self::FIELDS as $key => $column) {
-            $max = $key === 'exam' ? self::MAX_EXAM : self::MAX_CA;
+            $max = $limits[$key];
             $mark = $this->parseMark($input[$key] ?? null, $max, strtoupper($key === 'exam' ? 'exam' : $key), $label);
             $filled = $filled || $mark !== null;
             $values[$column] = $absent ? 0.0 : ($mark ?? 0.0);
@@ -584,8 +625,8 @@ class ExamsService
             return null;
         }
 
-        if (array_sum($values) > self::MAX_TOTAL) {
-            throw new DomainException("{$label}: the total cannot be more than ".self::MAX_TOTAL.'.');
+        if (array_sum($values) > $limits['total']) {
+            throw new DomainException("{$label}: the total cannot be more than ".$limits['total'].'.');
         }
 
         return $values + ['absent' => $absent];
@@ -675,7 +716,7 @@ class ExamsService
                 'cells' => $cells,
                 'sum' => $sum,
                 'count' => count($cells),
-                'average' => count($cells) ? (float) $this->wholeNumber($sum / count($cells)) : null,
+                'average' => count($cells) ? round($sum / count($cells), 2) : null,
                 'position' => null,
             ];
         })->values();
@@ -1035,12 +1076,13 @@ class ExamsService
                 if ($current && ! $current->absent) {
                     $ca = $this->wholeNumber((float) $current->ca1 + (float) $current->ca2 + (float) $current->ca3);
                     $exam = $this->wholeNumber((float) $current->exam_score);
+                    $limits = $this->limitsFor($class);
                     $classwork[] = [
                         'subject' => (string) $classSubject->subject?->name,
                         'ca' => $ca,
                         'exam' => $exam,
-                        'caPercent' => $this->share($ca, self::MAX_CA * 3),
-                        'examPercent' => $this->share($exam, self::MAX_EXAM),
+                        'caPercent' => $this->share($ca, $limits['ca1'] + $limits['ca2'] + $limits['ca3']),
+                        'examPercent' => $this->share($exam, $limits['exam']),
                     ];
                 }
             }
@@ -1389,8 +1431,8 @@ class ExamsService
     // ------------------------------------------------------------- Term report
 
     /**
-     * Save attendance days (office), behaviour ratings, and comments.
-     * A form teacher may set the ratings and the teacher's comment for their own class.
+     * Save attendance days, behaviour ratings, and comments.
+     * A form teacher may set attendance, the ratings, and the teacher's comment for their own class.
      *
      * @param  array<string, mixed>  $input
      *
@@ -1410,7 +1452,7 @@ class ExamsService
         }
 
         $days = null;
-        if ($office && (array_key_exists('days_present', $input) || array_key_exists('days_absent', $input))) {
+        if (array_key_exists('days_present', $input) || array_key_exists('days_absent', $input)) {
             $present = $this->parseDays($input['days_present'] ?? null, 'Days present');
             $absent = $this->parseDays($input['days_absent'] ?? null, 'Days absent');
             $open = (int) $term->days_school_open;

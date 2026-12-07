@@ -44,6 +44,7 @@ class SettingsController extends Controller
             'clear_logo' => ['sometimes', 'boolean'],
             'clear_signature' => ['sometimes', 'boolean'],
             'clear_second_signature' => ['sometimes', 'boolean'],
+            'show_positions' => ['sometimes', 'boolean'],
         ]);
 
         foreach (['address', 'email', 'phone', 'motto'] as $field) {
@@ -53,6 +54,9 @@ class SettingsController extends Controller
 
         $data['principal_signature_label'] = trim($data['principal_signature_label'] ?? '');
         $data['second_signature_label'] = trim($data['second_signature_label'] ?? '');
+        if ($request->exists('show_positions')) {
+            $data['show_positions'] = $request->boolean('show_positions');
+        }
 
         $clearLogo = $request->boolean('clear_logo');
         $clearSignature = $request->boolean('clear_signature');

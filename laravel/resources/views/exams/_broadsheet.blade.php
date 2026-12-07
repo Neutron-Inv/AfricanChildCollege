@@ -1,6 +1,7 @@
 {{-- Class + term matrix of totals. Needs: $term, $class, $sheet, $sort, $dir --}}
 @php
     $fmt = fn ($v) => $v === null || $v === '' ? '-' : (string) (int) round((float) $v);
+    $avg = fn ($v) => $v === null || $v === '' ? '-' : number_format((float) $v, 2, '.', '');
     $sort = $sort ?? ($sheet['sort'] ?? 'position');
     $dir = $dir ?? ($sheet['dir'] ?? 'asc');
     $toggle = function (string $column) use ($sort, $dir, $term, $class) {
@@ -90,7 +91,7 @@
                                     <td class="px-2 py-2 text-right tabular-nums">{{ $fmt($row['cells'][$cs->id] ?? null) }}</td>
                                 @endforeach
                                 <td class="px-2 py-2 text-right font-semibold tabular-nums">{{ $row['count'] ? $fmt($row['sum']) : '-' }}</td>
-                                <td class="px-2 py-2 text-right tabular-nums">{{ $fmt($row['average']) }}</td>
+                                <td class="px-2 py-2 text-right tabular-nums">{{ $avg($row['average']) }}</td>
                                 <td class="px-2 py-2 text-right font-semibold">{{ $row['position'] ?? '-' }}</td>
                             </tr>
                         @endforeach

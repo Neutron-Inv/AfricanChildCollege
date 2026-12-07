@@ -43,6 +43,8 @@ class SchoolSettingsTest extends TestCase
             ->assertOk()
             ->assertSee('School logo')
             ->assertSee('First signature')
+            ->assertSee('Report card positions')
+            ->assertSee('Show positions on report cards')
             ->assertSee("Principal's signature");
 
         $logo = UploadedFile::fake()->image('logo.png', 120, 120);

@@ -27,7 +27,15 @@ class School extends Model
         'principal_signature_label',
         'second_signature_file_id',
         'second_signature_label',
+        'show_positions',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'show_positions' => 'boolean',
+        ];
+    }
 
     public function logo(): BelongsTo
     {

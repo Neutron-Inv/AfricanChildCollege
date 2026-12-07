@@ -16,17 +16,19 @@
                 <div class="text-sm text-gray-500">{{ $cumulative ? 'Cumulative percentage' : 'Average' }}</div>
                 <div class="mt-1 text-2xl font-semibold tabular-nums">{{ $cumulative ? number_format((float) $verdict['average'], 2, '.', '') : $verdict['average'] }}</div>
             </div>
-            <div>
-                <div class="text-sm text-gray-500">Place in class</div>
-                <div class="mt-1 text-2xl font-semibold tabular-nums">{{ $verdict['classSize'] > 1 ? $verdict['place'].' of '.$verdict['classSize'] : '—' }}</div>
-            </div>
+            @if ($showPositions ?? true)
+                <div>
+                    <div class="text-sm text-gray-500">Place in class</div>
+                    <div class="mt-1 text-2xl font-semibold tabular-nums">{{ $verdict['classSize'] > 1 ? $verdict['place'].' of '.$verdict['classSize'] : '—' }}</div>
+                </div>
+            @endif
             <div>
                 <div class="text-sm text-gray-500">Class average</div>
                 <div class="mt-1 text-2xl font-semibold tabular-nums">{{ $verdict['classAverage'] === null ? '—' : ($cumulative ? number_format((float) $verdict['classAverage'], 2, '.', '') : $verdict['classAverage']) }}</div>
             </div>
         </div>
 
-        @if ($verdict['classSize'] > 1)
+        @if (($showPositions ?? true) && $verdict['classSize'] > 1)
             <div class="mt-5">
                 <div class="flex items-center justify-between text-xs text-gray-500">
                     <span>Bottom of the class</span>

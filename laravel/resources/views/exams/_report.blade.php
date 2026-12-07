@@ -2,6 +2,7 @@
 @php
     $fmt = fn ($v) => $v === null || $v === '' ? '-' : (string) (int) round((float) $v);
     $pct = fn ($v) => $v === null || $v === '' ? '-' : number_format((float) $v, 2, '.', '');
+    $showPositions = (bool) ($showPositions ?? \App\Support\Tenant::get()?->show_positions ?? true);
 @endphp
 @if (! ($enrolment ?? null))
     <div class="card text-sm text-gray-500">
@@ -20,7 +21,9 @@
             <div class="flex flex-wrap items-center justify-end gap-3 text-right text-sm">
                 <div>
                     <div>{{ $cumulative ? 'Cumulative percentage' : 'Average' }}: <span class="font-semibold">{{ $cumulative ? $pct($card['average']) : $fmt($card['average']) }}</span></div>
-                    <div>Position: <span class="font-semibold">{{ $card['position'] ? $card['position'].' of '.$card['classSize'] : '-' }}</span></div>
+                    @if ($showPositions)
+                        <div>Position: <span class="font-semibold">{{ $card['position'] ? $card['position'].' of '.$card['classSize'] : '-' }}</span></div>
+                    @endif
                 </div>
                 @include('exams._pdf-preview', [
                     'title' => 'Report card · '.$enrolment->student?->full_name,
@@ -42,7 +45,7 @@
 
         <div class="mb-6">
             <h4 class="mb-2 text-sm font-semibold">Attendance</h4>
-            @if ($canEdit && $isOffice)
+            @if ($canEdit)
                 <div class="flex flex-wrap items-end gap-3">
                     <div>
                         <label for="days_present" class="text-xs text-gray-500">Days present</label>
