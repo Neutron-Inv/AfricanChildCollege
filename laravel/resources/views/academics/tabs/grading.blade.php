@@ -65,7 +65,7 @@
 
 <div class="card mt-5 max-w-3xl">
     <h3 class="text-base font-semibold">Marking schemes</h3>
-    <p class="mt-1 text-sm text-gray-500">Set the highest mark for each CA and the exam. Leave CA4 at 0 to keep three CAs. A number above 0 adds a fourth CA for the classes you check in this session. A class in another session is unchanged unless that session’s own class is checked here. Classes with no scheme keep CA 10, CA 10, CA 10 and exam 70. Saved scores stay as they are until a CA4 mark is entered. The marks together still cannot pass 100.</p>
+    <p class="mt-1 text-sm text-gray-500">Set the highest mark for each CA and the exam. The marks together still cannot pass 100. Set CA4 as 0 to keep three CAs.</p>
 
     @if ($sessions->isNotEmpty())
         <form method="GET" action="{{ route('academics') }}" class="mt-4 max-w-xs">
