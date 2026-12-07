@@ -856,6 +856,8 @@ class ExamsTest extends TestCase
             ->assertOk()
             ->assertSee('class="for-screen"', false)
             ->assertSee('Head of school')
+            ->assertSee("Head of school's comment")
+            ->assertDontSee("Principal's comment")
             ->assertSee('alt="Head of school"', false)
             ->assertSee('data:image/png;base64,', false)
             ->assertDontSee("Principal's signature")

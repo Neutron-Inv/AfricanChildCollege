@@ -65,7 +65,7 @@
 
 <div class="card mt-5 max-w-3xl">
     <h3 class="text-base font-semibold">Marking schemes</h3>
-    <p class="mt-1 text-sm text-gray-500">Set the highest mark for CA1, CA2, CA3 and the exam. Check the classes that use a scheme. A class can sit on one scheme, so checking it here takes it off the previous one. Classes with no scheme use CA 10, CA 10, CA 10 and exam 70. The four marks together still cannot pass 100.</p>
+    <p class="mt-1 text-sm text-gray-500">Set the highest mark for CA1, CA2, CA3 and the exam. The four marks together still cannot pass 100.</p>
 
     @if ($sessions->isNotEmpty())
         <form method="GET" action="{{ route('academics') }}" class="mt-4 max-w-xs">

@@ -143,19 +143,19 @@
         .scale-note { margin: 2px 0 0; color: #6b7280; font-size: 7pt; line-height: 1.25; }
         .sign-block {
             position: fixed;
+            left: 0;
             right: 0;
             bottom: -20mm;
-            width: 124mm;
-            text-align: center;
         }
-        .sign-block.single { width: 62mm; }
-        .sign-table { width: 100%; border-collapse: collapse; margin-left: auto; }
-        .sign-table td { width: 50%; vertical-align: bottom; text-align: center; }
-        .sign-block.single .sign-table td { width: 100%; }
+        .sign-block.single { left: auto; width: 62mm; }
+        .sign-table { width: 100%; border-collapse: collapse; }
+        .sign-table td { width: 50%; vertical-align: bottom; }
+        .sign-slot { width: 58mm; border-collapse: collapse; }
+        .sign-slot td { text-align: center; vertical-align: bottom; }
         .sign-img { height: 36px; margin-bottom: 1px; }
         .sign-line {
             border-top: 1px solid #9ca3af;
-            margin: 0 6mm;
+            margin: 0;
             padding-top: 2px;
             color: #4b5563;
             font-size: 7.5pt;
@@ -165,8 +165,8 @@
             width: 100%;
             margin-top: 16px;
         }
-        body.for-screen .sign-table { width: 124mm; }
-        body.for-screen .sign-block.single .sign-table { width: 62mm; }
+        body.for-screen .sign-block.single { width: 100%; }
+        body.for-screen .sign-block.single .sign-slot { margin-left: auto; }
         body.for-screen .footer {
             position: static;
             margin-top: 10px;
@@ -377,7 +377,7 @@
                 </td>
                 <td>
                     <div class="comment">
-                        <div class="label">Principal's comment</div>
+                        <div class="label">{{ $school->commentHeading() }}</div>
                         <div class="body">{{ $report?->principal_comment }}</div>
                     </div>
                 </td>
@@ -395,16 +395,28 @@
             <tr>
                 @if ($showFirstSignature)
                     <td>
-                        @if ($signatureDataUri ?? null)
-                            <img class="sign-img" src="{{ $signatureDataUri }}" alt="{{ $signatureLabel }}">
-                        @endif
-                        <div class="sign-line">{{ $signatureLabel }}</div>
+                        <table class="sign-slot" @if ($showSecondSignature) align="left" @endif>
+                            <tr>
+                                <td>
+                                    @if ($signatureDataUri ?? null)
+                                        <img class="sign-img" src="{{ $signatureDataUri }}" alt="{{ $signatureLabel }}">
+                                    @endif
+                                    <div class="sign-line">{{ $signatureLabel }}</div>
+                                </td>
+                            </tr>
+                        </table>
                     </td>
                 @endif
                 @if ($showSecondSignature)
-                    <td>
-                        <img class="sign-img" src="{{ $secondSignatureDataUri }}" alt="{{ $secondSignatureLabel }}">
-                        <div class="sign-line">{{ $secondSignatureLabel }}</div>
+                    <td @if ($showFirstSignature) style="text-align: right;" @endif>
+                        <table class="sign-slot" @if ($showFirstSignature) align="right" @endif>
+                            <tr>
+                                <td>
+                                    <img class="sign-img" src="{{ $secondSignatureDataUri }}" alt="{{ $secondSignatureLabel }}">
+                                    <div class="sign-line">{{ $secondSignatureLabel }}</div>
+                                </td>
+                            </tr>
+                        </table>
                     </td>
                 @endif
             </tr>

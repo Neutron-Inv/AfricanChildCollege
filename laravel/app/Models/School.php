@@ -37,6 +37,24 @@ class School extends Model
         ];
     }
 
+    /**
+     * Comment heading that follows the first signature label.
+     * "Principal's signature" stays "Principal's comment".
+     */
+    public function commentHeading(): string
+    {
+        $label = trim((string) $this->principal_signature_label);
+        if ($label === '') {
+            return "Principal's comment";
+        }
+
+        if (preg_match('/signature$/i', $label)) {
+            return trim((string) preg_replace('/signature$/i', 'comment', $label));
+        }
+
+        return str_ends_with(strtolower($label), 's') ? $label.' comment' : $label."'s comment";
+    }
+
     public function logo(): BelongsTo
     {
         return $this->belongsTo(StoredFile::class, 'logo_file_id');

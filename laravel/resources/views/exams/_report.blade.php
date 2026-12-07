@@ -3,6 +3,7 @@
     $fmt = fn ($v) => $v === null || $v === '' ? '-' : (string) (int) round((float) $v);
     $pct = fn ($v) => $v === null || $v === '' ? '-' : number_format((float) $v, 2, '.', '');
     $showPositions = (bool) ($showPositions ?? \App\Support\Tenant::get()?->show_positions ?? true);
+    $commentHeading = \App\Support\Tenant::get()?->commentHeading() ?? "Principal's comment";
 @endphp
 @if (! ($enrolment ?? null))
     <div class="card text-sm text-gray-500">
@@ -182,16 +183,16 @@
                 </div>
                 @if ($isOffice)
                     <div>
-                        <label for="principal_comment" class="text-sm font-semibold">Principal's comment</label>
+                        <label for="principal_comment" class="text-sm font-semibold">{{ $commentHeading }}</label>
                         <textarea id="principal_comment" name="principal_comment" rows="3" maxlength="255" class="form-input mt-1 w-full">{{ old('principal_comment', $report?->principal_comment) }}</textarea>
                     </div>
                 @elseif ($report?->principal_comment)
-                    <p><span class="font-semibold">Principal's comment:</span> {{ $report->principal_comment }}</p>
+                    <p><span class="font-semibold">{{ $commentHeading }}:</span> {{ $report->principal_comment }}</p>
                 @endif
                 <button class="btn-secondary">Save</button>
             @elseif ($report && ($report->teacher_comment || $report->principal_comment))
                 @if ($report->teacher_comment)<p><span class="font-semibold">Teacher's comment:</span> {{ $report->teacher_comment }}</p>@endif
-                @if ($report->principal_comment)<p><span class="font-semibold">Principal's comment:</span> {{ $report->principal_comment }}</p>@endif
+                @if ($report->principal_comment)<p><span class="font-semibold">{{ $commentHeading }}:</span> {{ $report->principal_comment }}</p>@endif
             @endif
         </div>
 
