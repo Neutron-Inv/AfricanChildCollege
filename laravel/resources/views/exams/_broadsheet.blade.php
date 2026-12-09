@@ -79,7 +79,7 @@
                             <tr>
                                 <td class="whitespace-nowrap py-2 pr-3 font-medium">
                                     @if (($row['position'] ?? null) === 1)
-                                        <span class="mr-1 inline-block text-amber-500" title="Highest total" aria-label="Highest total">★</span>
+                                        <span class="mr-1 inline-block text-amber-500" title="Highest average" aria-label="Highest average">★</span>
                                     @endif
                                     @if ($views['report'] ?? null)
                                         <a href="{{ route('exams', ['view' => 'report', 'term' => $term->id, 'class' => $class->id, 'enrolment' => $row['enrolment']->id]) }}" class="hover:underline" title="Open report card">{{ $row['student']?->full_name }}</a>
@@ -99,7 +99,7 @@
                 </table>
             </div>
             <p class="mt-3 text-xs text-gray-500">
-                Click <strong>Student</strong> or <strong>Pos.</strong> to sort. Preview opens the sheet so you can check it before downloading. The file keeps the current sort and school branding.
+                Click <strong>Student</strong> or <strong>Pos.</strong> to sort. Position follows the average percentage, and ties share a place. Preview opens the sheet so you can check it before downloading. The file keeps the current sort and school branding.
                 @if ($views['report'] ?? null)
                     Select a student's name to open their report card.
                 @endif

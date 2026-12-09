@@ -742,15 +742,17 @@ class ExamsService
             ];
         })->values();
 
-        // Competition ranking over students with at least one score: ties share a place.
-        $ranked = $rows->filter(fn ($r) => $r['count'] > 0)->sortByDesc('sum')->values();
+        // Competition ranking by average percentage. Ties share a place.
+        $rankKey = fn (array $row): int => (int) round(((float) $row['average']) * 100);
+        $ranked = $rows->filter(fn ($r) => $r['count'] > 0)->sortByDesc($rankKey)->values();
         $place = 0;
         $previous = null;
         $positions = [];
         foreach ($ranked as $i => $row) {
-            if ($previous === null || $row['sum'] !== $previous) {
+            $key = $rankKey($row);
+            if ($previous === null || $key !== $previous) {
                 $place = $i + 1;
-                $previous = $row['sum'];
+                $previous = $key;
             }
             $positions[$row['enrolment']->getKey()] = $place;
         }

@@ -220,7 +220,7 @@
             <td>
                 <p class="student-name">
                     @if (($school->show_positions ?? true) && ($card['position'] ?? null) === 1)
-                        <img class="star" src="{{ $starDataUri }}" width="11" height="11" alt="Highest total">
+                        <img class="star" src="{{ $starDataUri }}" width="11" height="11" alt="Highest average">
                     @endif
                     {{ $student?->full_name }}
                 </p>

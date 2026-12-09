@@ -571,7 +571,7 @@ class ExamsTest extends TestCase
             ->assertSeeInOrder(['Zed Bello', '-', '35', '35', '35.00', '2'])
             ->assertSee('Mathematics')
             ->assertSee('English')
-            ->assertSee('Highest total')
+            ->assertSee('Highest average')
             ->assertSee('Preview')
             ->assertSee('Download PDF')
             ->assertDontSee('Art'); // elective nobody has scores in
@@ -602,6 +602,20 @@ class ExamsTest extends TestCase
             ->assertOk()
             ->assertSee('70.50')
             ->assertSee('35.00');
+    }
+
+    public function test_broadsheet_position_ranks_by_average_percentage(): void
+    {
+        Tenant::run($this->school, function () {
+            SubjectScore::create(['enrolment_id' => $this->kay->id, 'class_subject_id' => $this->mathsCs->id, 'term_id' => $this->term->id, 'ca1' => 10, 'ca2' => 10, 'ca3' => 10, 'exam_score' => 10]);
+            SubjectScore::create(['enrolment_id' => $this->kay->id, 'class_subject_id' => $this->englishCs->id, 'term_id' => $this->term->id, 'ca1' => 10, 'ca2' => 10, 'ca3' => 10, 'exam_score' => 10]);
+            SubjectScore::create(['enrolment_id' => $this->zed->id, 'class_subject_id' => $this->mathsCs->id, 'term_id' => $this->term->id, 'ca1' => 10, 'ca2' => 10, 'ca3' => 10, 'exam_score' => 30]);
+        });
+        $this->as(Role::REGISTRAR);
+
+        $this->get(self::HOST.'/exams?view=broadsheet&class='.$this->class->id)
+            ->assertOk()
+            ->assertSeeInOrder(['Zed Bello', '60.00', '1', 'Kay Ade', '80', '40.00', '2']);
     }
 
     public function test_report_card_shows_subjects_grades_and_office_can_edit_days(): void

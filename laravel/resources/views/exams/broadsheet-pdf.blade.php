@@ -295,7 +295,7 @@
                         <td class="idx num">{{ $i + 1 }}</td>
                         <td class="name">
                             @if (($row['position'] ?? null) === 1)
-                                <img class="star" src="{{ $starDataUri }}" width="9" height="9" alt="Highest total">
+                                <img class="star" src="{{ $starDataUri }}" width="9" height="9" alt="Highest average">
                             @endif
                             {{ $row['student']?->full_name }}
                         </td>
@@ -311,7 +311,7 @@
         </table>
 
         <p class="note">
-            Position uses competition ranking (ties share a place). Blank cells mean no mark recorded for that subject.
+            Position ranks by average percentage. Ties share a place. Blank cells mean no mark recorded for that subject.
             @if (! empty($sheet['limited']))
                 This export is limited to subjects assigned to the signed-in teacher.
             @endif
